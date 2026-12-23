@@ -38,9 +38,14 @@ if ( ! class_exists( 'Ad_Layers_Post_Type' ) ) :
 			 * `register_post_type()`, and becomes the base for all post-related
 			 * capabilities (e.g. edit_posts, create_posts, delete_post, etc.).
 			 *
-			 * @param string $capability_type. Defaults to `post`.
+			 * Users who can `manage_options` are granted the default `ad_layer`
+			 * capabilities. Other roles need them added, or return `post` here
+			 * to let anyone who can edit posts manage ad layers.
+			 *
+			 * @param string $capability_type. Defaults to `ad_layer`.
 			 */
-			$this->post_type_capability = apply_filters( 'ad_layers_post_type_capability', 'post' );
+			$this->post_type_capability = apply_filters( 'ad_layers_post_type_capability', 'ad_layer' );
+			add_filter( 'user_has_cap', array( $this, 'grant_default_capabilities' ) );
 
 			// Create the post type
 			add_action( 'init', array( $this, 'create_post_type' ) );
@@ -55,6 +60,31 @@ if ( ! class_exists( 'Ad_Layers_Post_Type' ) ) :
 			// Add and remove data from the options list of available ad layers
 			add_action( 'save_post_' . $this->post_type, array( $this, 'save_post' ), 99, 3 );
 			add_action( 'delete_post', array( $this, 'delete_post' ) );
+		}
+
+		/**
+		 * Grant the default ad layer capabilities to users who can manage options.
+		 *
+		 * @param array $allcaps Capabilities the user has.
+		 * @return array
+		 */
+		public function grant_default_capabilities( $allcaps ) {
+			if ( empty( $allcaps['manage_options'] ) ) {
+				return $allcaps;
+			}
+
+			return $allcaps + array(
+				'edit_ad_layers' => true,
+				'edit_others_ad_layers' => true,
+				'edit_private_ad_layers' => true,
+				'edit_published_ad_layers' => true,
+				'publish_ad_layers' => true,
+				'read_private_ad_layers' => true,
+				'delete_ad_layers' => true,
+				'delete_others_ad_layers' => true,
+				'delete_private_ad_layers' => true,
+				'delete_published_ad_layers' => true,
+			);
 		}
 
 		/**
@@ -310,6 +340,11 @@ if ( ! class_exists( 'Ad_Layers_Post_Type' ) ) :
 				return;
 			}
 
+			if ( 'publish' != $post->post_status ) {
+				$this->delete_post( $post_id );
+				return;
+			}
+
 			// Get the current global list
 			$ad_layers = get_option( 'ad_layers', array() );
 
@@ -323,13 +358,6 @@ if ( ! class_exists( 'Ad_Layers_Post_Type' ) ) :
 			// Otherwise, find and update the layer.
 			$position = null;
 			if ( $update ) {
-				// If this was an unpublish, delete instead.
-				if ( 'publish' != $post->post_status ) {
-					$this->delete_post( $post_id );
-					return;
-				}
-
-				// Otherwise, find and update the layer.
 				foreach ( $ad_layers as $i => $layer ) {
 					if ( $layer['post_id'] == $post_id ) {
 						$position = $i;

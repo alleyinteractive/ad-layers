@@ -227,6 +227,8 @@ ad_layers_post_types
 
 *Ad_Layers_Post_Type*
 
+ad_layers_post_type_capability
+
 ad_layers_taxonomies
 
 ad_layers_edit_columns
